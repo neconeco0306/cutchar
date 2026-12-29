@@ -5,7 +5,7 @@ jobs:
   repro:
     strategy: { fail-fast: false, matrix: { os: [ubuntu-latest] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
         with: { path: mine, persist-credentials: false }
@@ -15,6 +15,8 @@ jobs:
         with: { node-version: 22 }
       - run: git -C qwen log -1 --format='%H %cI'
       - run: npm install -g --ignore-scripts "$(node -p "(require('./package.json').packageManager || 'pnpm@10').split('+')[0]")" && pnpm install --frozen-lockfile --ignore-scripts
+        working-directory: qwen
+      - run: npm run build
         working-directory: qwen
       - run: cp mine/repro/hook-split.test.ts qwen/packages/core/src/hooks/
       - name: main, unchanged

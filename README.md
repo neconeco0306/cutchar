@@ -70,6 +70,8 @@ Two AI reviews that did not write the tool read all 93 lines and where their dat
 
 This is a reading of the code. The reviews did not run the apps.
 
+I ran one of the lines for real, on Linux and macOS: the hook runner of Qwen Code (`cd706455de`), with a hook that prints Chinese text, 20 times for each size. With 312 KB the text was broken in 20 of 20 runs. With 77 KB or less it was never broken. With one `StringDecoder` per stream it was never broken at any size. So a line can be a real bug and still need a large or slow output to show. The test is on the branch [repro/qwen-code-hook](https://github.com/neconeco0306/cutchar/tree/repro/qwen-code-hook).
+
 People find this bug by hand too. [mastra#25959](https://github.com/mastra-ai/mastra/issues/25959) is one that was reported and fixed. [cline#16222](https://github.com/cline/cline/pull/16222) proposes a fix for a line that cutchar reports.
 
 It does not find everything. Known gaps: a chunk that goes to a function in another file, a recursive `read()` without a loop, `on('readable')` with `read()`, `chunks.map(b => b.toString()).join('')`, and a single `recv()` outside a loop. The Python rule has only been tested on small examples, because the Python projects I scanned had none of these bugs. It can be wrong about an emitter named `data` that sends whole messages. Use `cutchar-ok` there.

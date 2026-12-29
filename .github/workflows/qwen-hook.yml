@@ -1,0 +1,36 @@
+name: qwen-code hook output
+on: { push: { branches: ['repro/qwen-code-hook'] } }
+permissions: { contents: read }
+jobs:
+  repro:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, macos-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with: { path: mine, persist-credentials: false }
+      - uses: actions/checkout@v5
+        with: { repository: QwenLM/qwen-code, path: qwen, persist-credentials: false }
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: git -C qwen log -1 --format='%H %cI'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: qwen
+      - run: cp mine/repro/hook-split.test.ts qwen/packages/core/src/hooks/
+      - name: main, unchanged
+        run: npx vitest run src/hooks/hook-split.test.ts --coverage.enabled=false
+        working-directory: qwen/packages/core
+        continue-on-error: true
+      - name: with one StringDecoder per stream
+        working-directory: qwen/packages/core
+        run: |
+          node -e "
+          const fs=require('fs'),f='src/hooks/hookRunner.ts';let s=fs.readFileSync(f,'utf8');
+          for (const n of ['stdout','stderr']) {
+            const a=n+' += data.slice(0, remaining).toString();'; if(!s.includes(a)) throw Error(a);
+            s=s.replace(a,n+' += '+n+'Decoder.write(data.subarray(0, remaining));');
+          }
+          const c='      // Collect stdout\n'; if(s.split(c).length!==2) throw Error('anchor');
+          s=s.replace(c,\"      const stdoutDecoder = new StringDecoder('utf8');\n      const stderrDecoder = new StringDecoder('utf8');\n\"+c);
+          s=\"import { StringDecoder } from 'node:string_decoder';\n\"+s; fs.writeFileSync(f,s);"
+          npx vitest run src/hooks/hook-split.test.ts src/hooks/hookRunner.test.ts --coverage.enabled=false

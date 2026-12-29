@@ -3,9 +3,10 @@ on: { push: { branches: ['repro/qwen-code-hook'] } }
 permissions: { contents: read }
 jobs:
   repro:
-    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest] } }
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, macos-15] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
+    env: { RESULT: /tmp/result.txt }
     steps:
       - uses: actions/checkout@v5
         with: { path: mine, persist-credentials: false }
@@ -22,7 +23,6 @@ jobs:
       - name: main, unchanged
         run: pnpm exec vitest run src/hooks/hook-split.test.ts --coverage.enabled=false
         working-directory: qwen/packages/core
-        continue-on-error: true
       - name: with one StringDecoder per stream
         working-directory: qwen/packages/core
         run: |
@@ -36,3 +36,5 @@ jobs:
           s=s.replace(c,\"      const stdoutDecoder = new StringDecoder('utf8');\n      const stderrDecoder = new StringDecoder('utf8');\n\"+c);
           s=\"import { StringDecoder } from 'node:string_decoder';\n\"+s; fs.writeFileSync(f,s);"
           pnpm exec vitest run src/hooks/hook-split.test.ts src/hooks/hookRunner.test.ts --coverage.enabled=false
+      - run: cat /tmp/result.txt
+        if: always()
